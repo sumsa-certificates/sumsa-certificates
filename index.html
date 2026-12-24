@@ -170,6 +170,7 @@
 <footer>
     <div class="contact">
         <div class="contact-title">Questions about a certificate?</div>
+        <p>General enquiries: <a href="mailto:official.sumsa@gmail.com">official.sumsa@gmail.com</a></p>
         <p>Secretary General: <a href="mailto:sumsa.secgen@gmail.com">sumsa.secgen@gmail.com</a></p>
     </div>
     <div class="checked" id="checked"></div>
@@ -262,6 +263,12 @@
         }
     }
 
+    function formatRange(startIso, endIso) {
+        if (!startIso) return '';
+        return (!endIso || endIso === startIso) ? formatDate(startIso)
+                                                : formatDate(startIso) + ' to ' + formatDate(endIso);
+    }
+
     function formatDate(iso) {
         const d = new Date(iso + 'T00:00:00');
         return isNaN(d) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -299,12 +306,39 @@
         document.getElementById('checked').textContent = 'Checked against the official register on ' + today + '.';
 
         if (entry) {
-            render('ok', 'Verified', 'This certificate is authentic',
-                   'It appears in the official register of the association.');
+            const participation = entry.type === 'participation';
+            const appreciation = entry.type === 'appreciation';
+            render('ok', 'Verified',
+                   participation ? 'Authentic certificate of participation'
+                       : appreciation ? 'Authentic certificate of appreciation' : 'This certificate is authentic',
+                   participation
+                       ? 'This certificate is genuine. It confirms that the holder took part in the activity named below.'
+                       : appreciation
+                       ? 'This certificate is genuine. It confirms that the holder served in the role named below.'
+                       : 'It appears in the official register of the association.');
             showRecipient('Awarded to', name);
             const rows = [['Certificate ID', code, 'mono']];
+            if (participation) {
+                rows.push(['Certificate', 'Certificate of Participation', 'strong']);
+                if (entry.activity) rows.push(['Activity', entry.activity, 'strong']);
+                if (entry.role) rows.push(['Role', entry.role, 'strong']);
+                const when = formatRange(entry.start, entry.end);
+                if (when) rows.push(['Date of the activity', when, 'strong']);
+            }
+            if (appreciation) {
+                rows.push(['Certificate', 'Certificate of Appreciation', 'strong']);
+                if (entry.role) rows.push(['Role', entry.role, 'strong']);
+                const period = formatRange(entry.start, entry.end);
+                if (period) rows.push(['Period of service', period, 'strong']);
+            }
+            if (!participation && !appreciation && entry.role) {          // a Letter of Completion (a position held)
+                rows.push(['Position', entry.role, 'strong']);
+                if (entry.activity) rows.push(['Activity', entry.activity, 'strong']);
+                const held = formatRange(entry.start, entry.end);
+                if (held) rows.push(['Period held', held, 'strong']);
+            }
             const org = orgFromCode(code);
-            if (org) rows.push(['Issuing body', org, 'strong']);
+            if (org) rows.push([participation ? 'Organized by' : 'Issuing body', org, 'strong']);
             if (entry.issued) rows.push(['Date of issue', formatDate(entry.issued), 'strong']);
             rows.push(['Register status', 'Valid', 'good']);
             showDetails(rows);
